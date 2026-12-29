@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Catsweeper</title>
+<meta name="claude:search" content="Catsweeper is a cat-themed Minesweeper game in the style of 1990s Windows, drawn in chunky 16-colour pixels. Clear the board without waking the sleeping cats and mark them with paw prints. It has beginner, intermediate, expert and custom boards, a timer and best times.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600&display=swap">
+<style>
+:root{color-scheme:only light;--c:32px;--hi:#fff;--lo:#808080;--face:#c0c0c0}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:#008080;color:#000;font:18px/1.2 "Pixelify Sans",Tahoma,"MS Sans Serif",sans-serif;-webkit-font-smoothing:none}
+button,input{font:inherit;color:inherit}
+main{min-height:100%;width:max-content;min-width:100%;max-width:100vw;display:grid;place-items:center;padding:64px 8px 24px}
+.up{background:var(--face);border:2px solid;border-color:var(--hi) #000 #000 var(--hi);box-shadow:inset -2px -2px var(--lo)}
+.in{border:4px solid;border-color:var(--lo) var(--hi) var(--hi) var(--lo)}
+#win{position:relative;max-width:calc(100vw - 16px);padding:4px 6px 6px 4px}
+#perch{position:absolute;right:12px;bottom:calc(100% - 24px);width:138px;height:72px;pointer-events:none;z-index:2}
+img,canvas{image-rendering:pixelated;display:block}
+.bar{background:#000080;color:#fff;font-weight:600;font-size:18px;margin:0;padding:5px 8px;display:flex;gap:8px;align-items:center;min-height:32px}
+nav{display:flex;position:relative}
+nav>div{position:relative}
+nav button{background:none;border:0;padding:8px 12px;text-align:left;white-space:nowrap}
+nav button:hover,nav button:focus-visible,nav [aria-expanded=true]{background:#000080;color:#fff;outline:0}
+.pop{position:absolute;z-index:5;top:100%;left:0;padding:3px 5px 5px 3px;min-width:220px}
+.pop button{display:flex;width:100%;gap:8px}
+.pop kbd{margin-left:auto;font:inherit}
+.pop i{width:14px;font-style:normal}
+.pop hr{border:0;border-top:2px solid var(--lo);border-bottom:2px solid var(--hi);margin:3px 2px}
+[hidden]{display:none!important}
+#panel{padding:8px;border:4px solid;border-color:var(--hi) var(--lo) var(--lo) var(--hi)}
+#head{display:flex;justify-content:space-between;align-items:center;padding:6px 8px;margin-bottom:8px}
+#led1,#led2{width:78px;height:46px}
+#face{width:52px;height:52px;padding:5px 7px;display:grid;place-items:center}
+#face:active{border-color:#000 var(--hi) var(--hi) #000;box-shadow:none}
+#face img{width:34px;height:30px}
+#wrap{overflow:auto;max-width:100%}
+#board{display:grid;width:max-content;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#board button{width:var(--c);height:var(--c);padding:0;border:0;border-radius:0;background-size:100% 100%;image-rendering:pixelated;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:2px dotted #000;outline-offset:-6px}
+#foot{display:flex;gap:6px;margin-top:6px;align-items:stretch}
+#msg{flex:1;width:0;border-width:2px;padding:9px 8px;margin:0;min-height:44px}
+.btn{padding:8px 14px;min-height:44px}
+#paw[aria-pressed=true]{border-color:#000 var(--hi) var(--hi) #000;box-shadow:none;background:#fff}
+dialog{padding:4px 6px 6px 4px;width:min(420px,calc(100vw - 24px));color:#000}
+dialog::backdrop{background:none}
+dialog form{padding:14px 12px 10px}
+dialog p,dialog ul{margin:0 0 12px}dialog ul{padding-left:20px}dialog li{margin-bottom:6px}
+dialog label,.row{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+dialog input{width:110px;height:44px;padding:0 8px;background:#fff;border:2px solid;border-color:var(--lo) var(--hi) var(--hi) var(--lo);border-radius:0}
+.acts{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+@media(max-width:600px),(max-height:700px){main{padding:50px 4px 8px}#panel{padding:4px;border-width:2px}#head{padding:2px 6px;margin-bottom:4px}#foot{margin-top:4px}nav button{padding:6px 12px}.pop button{padding:9px 12px}}
+@media(max-width:600px){#win{max-width:calc(100vw - 8px);padding:2px 4px 4px 2px}#msg,#paw{font-size:16px}#paw{padding:8px}}
+@media(prefers-reduced-motion:no-preference){#tail{animation:t 2.4s steps(1) infinite}@keyframes t{50%{transform:translateX(-3px)}}}
+</style>
+</head>
+<body>
+<main>
+<div id="win" class="up">
+  <svg id="perch" viewBox="0 0 46 24" shape-rendering="crispEdges" aria-hidden="true"></svg>
+  <h1 class="bar">Catsweeper</h1>
+  <nav aria-label="Game menu">
+    <div><button id="mGame" aria-expanded="false" aria-controls="pGame">Game</button><div id="pGame" class="pop up" hidden></div></div>
+    <button id="mHelp">Help</button>
+  </nav>
+  <div id="panel">
+    <div id="head" class="in">
+      <canvas id="led1" width="39" height="23" role="img"></canvas>
+      <button id="face" class="up" aria-label="New game"><img alt=""></button>
+      <canvas id="led2" width="39" height="23" role="img"></canvas>
+    </div>
+    <div id="wrap" class="in"><div id="board" role="group" aria-label="Board"></div></div>
+    <div id="foot">
+      <p id="msg" class="in" role="status"></p>
+      <button id="paw" class="btn up" aria-pressed="false">Paw mode</button>
+    </div>
+  </div>
+</div>
+</main>
+
+<dialog id="dHelp" class="up" aria-labelledby="h1"><h2 class="bar" id="h1">How to play</h2><form method="dialog">
+<p>Cats are asleep under some of the tiles. Uncover every other tile without waking one.</p>
+<ul>
+<li>A number tells you how many of the 8 tiles around it hide a cat.</li>
+<li><b>Click</b> to uncover. Your first click is always safe.</li>
+<li><b>Right-click</b>, long-press or use Paw mode to mark a cat with a paw print.</li>
+<li><b>Click a number</b> with all its cats marked to uncover the tiles around it.</li>
+<li><b>Keyboard:</b> arrows move, Enter uncovers, F marks, F2 starts again.</li>
+</ul><div class="acts"><button class="btn up">OK</button></div></form></dialog>
+
+<dialog id="dBest" class="up" aria-labelledby="h2"><h2 class="bar" id="h2">Best times</h2><form method="dialog"><div id="best"></div>
+<div class="acts"><button class="btn up" type="button" id="reset">Reset times</button><button class="btn up">OK</button></div></form></dialog>
+
+<dialog id="dCustom" class="up" aria-labelledby="h3"><h2 class="bar" id="h3">Custom board</h2><form method="dialog" id="fCustom">
+<label>Height (8–24)<input id="cH" type="number" min="8" max="24" value="12" required></label>
+<label>Width (8–30)<input id="cW" type="number" min="8" max="30" value="12" required></label>
+<label><span>Cats (<span id="cMax"></span>)</span><input id="cN" type="number" min="1" value="20" required></label>
+<div class="acts"><button class="btn up" type="button" id="cX">Cancel</button><button class="btn up">OK</button></div></form></dialog>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+// ---------- pixel art ----------
+const PAL={k:'#000000',w:'#ffffff',g:'#c0c0c0',d:'#808080',r:'#ff0000',y:'#ffff00',o:'#808000'};
+const CAT=['.k.........k.','.kk.......kk.','.kdk.....kdk.','.kdkkkkkkkdk.','.kkkkkkkkkkk.','kkkkkkkkkkkkk','kkkkkkkkkkkkk','kkkkkkkkkkkkk','kkkkkkrkkkkkk','kkkkkkkkkkkkk','.kkkkkkkkkkk.','..kkkkkkkkk..'];
+const PAW=['...rr.rr...','...rr.rr...','rr.rr.rr.rr','rr.......rr','....rrr....','..rrrrrrr..','..rrrrrrr..','..rrr.rrr..'];
+const NUM=['','.ww.|www.|.ww.|.ww.|wwww','www.|..ww|.ww.|ww..|wwww','www.|..ww|.ww.|..ww|www.','w.ww|w.ww|wwww|..ww|..ww','wwww|ww..|www.|..ww|www.','.www|ww..|wwww|w.ww|wwww','wwww|..ww|..ww|.ww.|.ww.','wwww|w.ww|wwww|w.ww|wwww'];
+const NC=['','#0000ff','#008000','#ff0000','#000080','#800000','#008080','#000000','#808080'];
+const FACE=['.k.............k.','kyk...........kyk','kyyk.........kyyk','kyyykkkkkkkkkyyyk','kryyyyyyyyyyyyyrk',...Array(7).fill('kyyyyyyyyyyyyyyyk'),'.kyyyyyyyyyyyyyk.','..kkyyyyyyyyykk..','....kkkkkkkkk....'];
+function pic(w,h,draw){
+  const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');
+  const r=(a,b,cw,ch,col)=>{x.fillStyle=PAL[col]||col;x.fillRect(a,b,cw,ch)};
+  const m=(rows,ox,oy,k=1,col)=>rows.forEach((l,j)=>[...l].forEach((p,i)=>p!='.'&&r(ox+i*k,oy+j*k,k,k,col||p)));
+  draw(r,m);return c.toDataURL();
+}
+const raised=r=>{r(0,0,16,16,'d');r(0,0,15,15,'w');r(1,1,15,15,'d');r(2,2,12,12,'g');r(1,1,14,1,'w');r(1,1,1,14,'w');r(15,0,1,1,'g');r(0,15,1,1,'g');r(14,1,1,1,'g');r(1,14,1,1,'g')};
+const flat=(r,c='g')=>{r(0,0,16,16,'d');r(1,1,15,15,c)};
+const cat=(r,m,awake)=>{m(CAT,2,2);
+  if(awake){r(4,7,3,3,'y');r(10,7,3,3,'y');r(5,7,1,3,'k');r(11,7,1,3,'k')}
+  else{r(4,8,3,1,'y');r(10,8,3,1,'y')}};
+const T={
+  up:pic(16,16,raised),down:pic(16,16,r=>flat(r)),
+  flag:pic(16,16,(r,m)=>{raised(r);m(PAW,2,4)}),
+  q:pic(16,16,(r,m)=>{raised(r);m(['.ww.','w..w','...w','..w.','..w.','....','..w.'],4,1,2,'k')}),
+  nap:pic(16,16,(r,m)=>{flat(r);cat(r,m,0)}),
+  hit:pic(16,16,(r,m)=>{flat(r,'r');cat(r,m,1)}),
+  bad:pic(16,16,(r,m)=>{flat(r);cat(r,m,0);for(let i=0;i<13;i++){r(2+i,2+i,2,1,'r');r(14-i,2+i,2,1,'r')}})
+};
+for(let n=1;n<9;n++)T[n]=pic(16,16,(r,m)=>{flat(r);m(NUM[n].split('|'),4,3,2,NC[n])});
+const F={};
+for(const k of['ok','oh','lose','win'])F[k]=pic(17,15,(r,m)=>{
+  m(FACE,0,0);r(5,4,1,2,'o');r(8,4,1,2,'o');r(11,4,1,2,'o');r(7,9,3,1,'r');
+  if(k=='win'){r(1,6,15,1,'k');r(3,6,5,3,'k');r(9,6,5,3,'k');r(4,7,1,1,'w');r(10,7,1,1,'w')}
+  else if(k=='lose')for(const x of[4,10]){r(x,6,1,1,'k');r(x+2,6,1,1,'k');r(x+1,7,1,1,'k');r(x,8,1,1,'k');r(x+2,8,1,1,'k')}
+  else{r(4,6,2,3,'k');r(11,6,2,3,'k')}
+  if(k=='oh')r(7,10,3,3,'k');
+  else if(k=='lose'){r(6,11,5,1,'k');r(5,12,1,1,'k');r(11,12,1,1,'k')}
+  else{r(8,10,1,1,'k');r(5,10,1,1,'k');r(11,10,1,1,'k');r(6,11,2,1,'k');r(9,11,2,1,'k')}
+});
+for(const k in F)new Image().src=F[k];
+function perch(awake){
+  const R=(x,y,w,h,c)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${PAL[c]}"/>`;
+  let s=R(14,5,20,1,'k')+R(12,6,25,1,'k')+R(10,7,29,2,'k')+R(9,9,31,7,'k');
+  s+=`<g id="tail">${R(38,13,3,10,'k')}${R(40,21,4,3,'k')}</g>`;
+  CAT.forEach((l,j)=>[...l].forEach((p,i)=>{if(p!='.')s+=R(1+i,4+j,1,1,p)}));
+  s+=R(14,9,1,5,'d')+R(30,10,1,4,'d')+R(31,9,4,1,'d');
+  s+=awake?R(3,9,3,3,'y')+R(9,9,3,3,'y')+R(4,9,1,3,'k')+R(10,9,1,3,'k'):R(3,10,3,1,'y')+R(9,10,3,1,'y');
+  $('perch').innerHTML=s;
+}
+const SEG=['abcdef','bc','abged','abgcd','fgbc','afgcd','afgedc','abc','abcdefg','abcdfg'];
+function led(id,n,label){
+  const x=$(id).getContext('2d'),t=n<0?'-'+String(Math.min(99,-n)).padStart(2,'0'):String(Math.min(999,n)).padStart(3,'0');
+  x.fillStyle='#000';x.fillRect(0,0,39,23);
+  [...t].forEach((ch,i)=>{const o=i*13,on=ch=='-'?'g':SEG[ch];
+    for(const[k,a,b,w,h]of[['a',3,1,7,2],['b',10,3,2,7],['c',10,13,2,7],['d',3,20,7,2],['e',1,13,2,7],['f',1,3,2,7],['g',3,10,7,3]]){
+      x.fillStyle=on.includes(k)?'#ff0000':'#400000';x.fillRect(o+a,b,w,h)}});
+  $(id).setAttribute('aria-label',label+' '+n);
+}
+// ---------- storage & sound ----------
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem('catsweeper.'+k))??d}catch{return d}};
+const save=(k,v)=>{try{localStorage.setItem('catsweeper.'+k,JSON.stringify(v))}catch{}};
+let best=load('best',{}),opt=load('opt',{sound:true,marks:false}),ac;
+function beep(...notes){ // [from Hz, to Hz, seconds]
+  if(!opt.sound)return;
+  try{ac??=new AudioContext();ac.resume();let t=ac.currentTime;
+    for(const[a,b,d]of notes){const o=ac.createOscillator(),g=ac.createGain();o.type='square';
+      o.frequency.setValueAtTime(a,t);o.frequency.linearRampToValueAtTime(b,t+d);
+      g.gain.setValueAtTime(.04,t);g.gain.linearRampToValueAtTime(0,t+d);
+      o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d);t+=d*.85}}catch{}
+}
+// ---------- game ----------
+const LV={beginner:[9,9,10],intermediate:[16,16,40],expert:[30,16,99]};
+const cats=n=>n==1?'1 cat':n+' cats';
+let G,els=[],timer,cur=0;
+const near=i=>{const x=i%G.w,y=i/G.w|0,o=[];
+  for(let b=y-1;b<=y+1;b++)for(let a=x-1;a<=x+1;a++)if((a!=x||b!=y)&&a>=0&&b>=0&&a<G.w&&b<G.h)o.push(b*G.w+a);return o};
+const count=i=>near(i).filter(j=>G.mine[j]).length;
+const over=()=>G.st=='win'||G.st=='lose';
+function start(level,dims){
+  let[w,h,n]=dims||LV[level];
+  if(LV[level]&&(w>h)==tall())[w,h]=[h,w]; // expert stands upright on a phone
+  const z=()=>Array(w*h).fill(0);
+  G={level,w,h,n,mine:z(),open:z(),mark:z(),st:'new',t:0,hit:-1};
+  save('level',{level,dims:[w,h,n]});build();say(`Shh. ${cats(n)} napping.`);
+}
+function build(){
+  clearInterval(timer);cur=0;const b=$('board');
+  b.style.gridTemplateColumns=`repeat(${G.w},auto)`;
+  b.innerHTML='<button tabindex="-1"></button>'.repeat(G.w*G.h);
+  els=[...b.children];els[0].tabIndex=0;
+  fit();els.forEach((_,i)=>paint(i));hud();
+  if(G.st=='play')tick();
+}
+const tall=()=>innerHeight>innerWidth;
+function fit(){ // biggest tile that shows the whole board, in whole device pixels
+  const W=$('wrap'),css=getComputedStyle(document.querySelector('main')),n=k=>parseFloat(css[k]),d=devicePixelRatio||1;
+  const w=document.documentElement.clientWidth-n('paddingLeft')-n('paddingRight')-($('win').offsetWidth-W.clientWidth);
+  const h=innerHeight-n('paddingTop')-n('paddingBottom')-($('win').offsetHeight-W.clientHeight);
+  const least=matchMedia('(pointer:coarse)').matches?22:16; // never too small to tap
+  const c=Math.max(16,Math.min(48,w/G.w,Math.max(least,h/G.h)));
+  document.documentElement.style.setProperty('--c',Math.floor(c*d)/d+'px');
+}
+function tick(){clearInterval(timer);timer=setInterval(()=>{if(G.t<999)G.t++;led('led2',G.t,'Seconds')},1000)}
+const say=t=>$('msg').textContent=t;
+function paint(i){
+  const m=G.mark[i];let k,l;
+  if(G.open[i]){const c=count(i);k=c||'down';l=c||'empty'}
+  else if(i==G.hit){k='hit';l='woken cat'}
+  else if(G.st=='lose'&&m==1&&!G.mine[i]){k='bad';l='wrong paw print'}
+  else if(G.st=='lose'&&G.mine[i]&&m!=1){k='nap';l='cat'}
+  else{k=['up','flag','q'][m];l=['covered','paw print','question mark'][m]}
+  els[i].style.backgroundImage=`url(${T[k]})`;els[i].dataset.k=k;
+  els[i].setAttribute('aria-label',`Row ${(i/G.w|0)+1}, column ${i%G.w+1}, ${l}`);
+}
+const face=k=>$('face').firstElementChild.src=F[k];
+function hud(){
+  led('led1',G.n-G.mark.filter(m=>m==1).length,'Cats left');led('led2',G.t,'Seconds');
+  face(over()?G.st:'ok');perch(G.st=='lose');
+}
+function plant(i){ // keep the first click and its neighbours clear
+  const safe=new Set([i,...near(i)]),pool=[...G.mine.keys()].filter(j=>!safe.has(j));
+  for(let k=0;k<G.n;k++){const r=k+Math.floor(Math.random()*(pool.length-k));[pool[k],pool[r]]=[pool[r],pool[k]];G.mine[pool[k]]=1}
+}
+function dig(i){
+  if(over())return;
+  if(G.open[i]){ // chord
+    const n=near(i),c=count(i);
+    if(c&&n.filter(j=>G.mark[j]==1).length==c)reveal(n.filter(j=>!G.open[j]&&G.mark[j]!=1));
+    return;
+  }
+  if(G.mark[i]==1)return;
+  if(G.st=='new'){plant(i);G.st='play';tick()}
+  reveal([i]);
+}
+function reveal(list){
+  if(!list.length)return;
+  const q=[...list],bad=q.find(j=>G.mine[j]);
+  if(bad!=null){
+    G.hit=bad;G.st='lose';clearInterval(timer);els.forEach((_,i)=>paint(i));hud();
+    say('Hiss! You woke a cat.');beep([700,1000,.15],[1000,300,.45]);return;
+  }
+  while(q.length){const j=q.pop();if(G.open[j]||G.mark[j]==1)continue;
+    G.open[j]=1;G.mark[j]=0;paint(j);if(!count(j))q.push(...near(j).filter(k=>!G.open[k]))}
+  if(G.open.filter(Boolean).length==G.w*G.h-G.n){
+    G.st='win';clearInterval(timer);G.mine.forEach((m,i)=>{if(m){G.mark[i]=1;paint(i)}});
+    const rec=LV[G.level]&&(best[G.level]==null||G.t<best[G.level]);
+    if(rec){best[G.level]=G.t;save('best',best)}
+    say(rec?`Purrfect! New best: ${G.t}s.`:`Purrfect! Done in ${G.t}s.`);beep([523,523,.12],[659,659,.12],[784,784,.12],[1047,1047,.3]);
+  }else beep([440,520,.04]);
+  hud();
+}
+function flag(i){
+  if(over()||G.open[i])return;
+  G.mark[i]=(G.mark[i]+1)%(opt.marks?3:2);paint(i);hud();beep([300,220,.05]);
+}
+// ---------- input ----------
+const B=$('board'),at=e=>els.indexOf(e.target.closest('#board button'));
+let press,skip=false,sx,sy,held=-1,pawMode=false;
+const lift=()=>{clearTimeout(press);if(held>=0){if(els[held])paint(held);held=-1}if(!over())face('ok')};
+B.addEventListener('pointerdown',e=>{
+  const i=at(e);if(i<0||over())return;skip=false;
+  if(e.button==0){
+    if(!pawMode){face('oh');if(!G.open[i]&&G.mark[i]!=1){held=i;els[i].style.backgroundImage=`url(${T.down})`}}
+    if(e.pointerType!='mouse'){sx=e.clientX;sy=e.clientY;press=setTimeout(()=>{lift();skip=true;flag(i);navigator.vibrate?.(20)},380)}
+  }
+});
+B.addEventListener('pointermove',e=>{if(e.pointerType!='mouse'&&Math.hypot(e.clientX-sx,e.clientY-sy)>10)lift()});
+for(const t of['pointerup','pointercancel'])addEventListener(t,lift);
+B.addEventListener('pointerleave',lift);
+let lastType='mouse';addEventListener('pointerdown',e=>lastType=e.pointerType,true);
+B.addEventListener('contextmenu',e=>{e.preventDefault();const i=at(e);if(i>=0&&lastType=='mouse')flag(i)});
+B.addEventListener('click',e=>{
+  const i=at(e);if(i<0)return;
+  if(skip&&e.detail){skip=false;return}
+  focusTo(i,false);pawMode&&!G.open[i]?flag(i):dig(i);
+});
+function focusTo(i,f=true){els[cur].tabIndex=-1;cur=i;els[i].tabIndex=0;if(f)els[i].focus()}
+B.addEventListener('keydown',e=>{
+  const x=cur%G.w,y=cur/G.w|0,k=e.key;
+  if(k=='ArrowLeft'&&x)focusTo(cur-1);else if(k=='ArrowRight'&&x<G.w-1)focusTo(cur+1);
+  else if(k=='ArrowUp'&&y)focusTo(cur-G.w);else if(k=='ArrowDown'&&y<G.h-1)focusTo(cur+G.w);
+  else if(k.toLowerCase()=='f'&&!e.ctrlKey&&!e.metaKey)flag(cur);
+  else if(!k.startsWith('Arrow'))return;
+  e.preventDefault();
+});
+const again=()=>start(G.level,[G.w,G.h,G.n]);
+$('face').onclick=again;
+$('paw').onclick=()=>{pawMode=!pawMode;$('paw').setAttribute('aria-pressed',pawMode)};
+// ---------- menus & dialogs ----------
+const items=[['new','New','F2'],0,['beginner','Beginner'],['intermediate','Intermediate'],['expert','Expert'],['custom','Custom...'],0,['marks','Marks (?)'],['sound','Sound'],0,['best','Best times...']];
+function menu(show){
+  $('pGame').hidden=!show;$('mGame').setAttribute('aria-expanded',show);
+  if(show)$('pGame').innerHTML=items.map(a=>a?`<button data-a="${a[0]}"><i>${a[0]==G.level||opt[a[0]]?'✓':''}</i>${a[1]}<kbd>${a[2]||''}</kbd></button>`:'<hr>').join('');
+}
+$('mGame').onclick=()=>menu($('pGame').hidden);
+addEventListener('pointerdown',e=>{if(!e.target.closest('nav'))menu(false)});
+addEventListener('keydown',e=>{
+  if(e.key=='F2'&&!document.querySelector('dialog[open]')){e.preventDefault();menu(false);again()}
+  if(e.key=='Escape'&&!$('pGame').hidden){menu(false);$('mGame').focus()}
+});
+$('pGame').onclick=e=>{
+  const a=e.target.closest('button')?.dataset.a;if(!a)return;menu(false);
+  if(a=='new')again();else if(LV[a])start(a);
+  else if(a=='custom'){limit();$('dCustom').showModal()}
+  else if(a=='best'){showBest();$('dBest').showModal()}
+  else{opt[a]=!opt[a];save('opt',opt);if(a=='marks'&&!opt.marks)G.mark.forEach((m,i)=>{if(m==2){G.mark[i]=0;paint(i)}})}
+};
+$('mHelp').onclick=()=>{menu(false);$('dHelp').showModal()};
+const showBest=()=>$('best').innerHTML=Object.keys(LV).map(k=>`<div class="row"><span>${k[0].toUpperCase()+k.slice(1)}</span><b>${best[k]==null?'No time yet':Number(best[k])+' seconds'}</b></div>`).join('');
+$('reset').onclick=()=>{best={};save('best',best);showBest()};
+function limit(){const m=Math.max(1,((+$('cW').value||8)-1)*((+$('cH').value||8)-1));$('cN').max=m;$('cMax').textContent='1–'+m}
+$('cW').oninput=$('cH').oninput=limit;$('cX').onclick=()=>$('dCustom').close();
+$('fCustom').onsubmit=()=>start('custom',[+$('cW').value,+$('cH').value,+$('cN').value]);
+addEventListener('resize',()=>{if(G.st=='new'&&LV[G.level]&&G.w!=G.h&&(G.w>G.h)==tall())again();else fit()});
+document.fonts?.ready.then(fit);
+// ---------- boot (keeps a game in progress when a hosted page reloads) ----------
+const hot=window.claude?.hot;
+function boot(d){
+  if(d?.G){G=d.G;build();say(over()?'Press the cat to play again.':'Welcome back. Shh.')}
+  else{const l=load('level',{level:'beginner'});LV[l.level]?start(l.level):start('custom',l.dims)}
+}
+hot?.snapshot?.(()=>({G}));
+hot?.ready?hot.ready(boot):boot(hot?.data);
+}
+</script>
+</body>
+</html>
